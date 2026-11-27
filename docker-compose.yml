@@ -6,7 +6,11 @@ services:
     restart: unless-stopped
     environment:
       ABS_BASE_URL: ${ABS_BASE_URL:?set ABS_BASE_URL}
-      ABS_API_KEY: ${ABS_API_KEY:?set ABS_API_KEY}
+      # Not used with MCP_AUTH=oauth, where every client signs in with the API key of its own user
+      ABS_API_KEY: ${ABS_API_KEY:-}
+      MCP_AUTH: ${MCP_AUTH:-none}
+      MCP_PUBLIC_URL: ${MCP_PUBLIC_URL:-}
+      MCP_AUTH_SECRET: ${MCP_AUTH_SECRET:-}
       MCP_TRANSPORT: http
       MCP_ADDR: ":8080"
     ports:
