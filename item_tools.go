@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"slices"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/mark3labs/mcp-go/mcp"
@@ -229,15 +230,16 @@ func handleEmbedMetadata(ctx context.Context, request mcp.CallToolRequest) (*mcp
 // Audiobookshelf also holds every file path, the chapters and encoder
 // internals, which would fill the tool output.
 type taskSummary struct {
-	Action        string          `json:"action"`
-	Title         string          `json:"title"`
-	Description   string          `json:"description,omitempty"`
-	Error         string          `json:"error,omitempty"`
-	ItemID        string          `json:"item_id,omitempty"`
-	LibraryID     string          `json:"library_id,omitempty"`
-	EncodeOptions json.RawMessage `json:"encode_options,omitempty"`
-	StartedAt     string          `json:"started_at"`
-	RunningSec    int             `json:"running_sec"`
+	Action          string          `json:"action"`
+	Title           string          `json:"title"`
+	Description     string          `json:"description,omitempty"`
+	Error           string          `json:"error,omitempty"`
+	ItemID          string          `json:"item_id,omitempty"`
+	LibraryID       string          `json:"library_id,omitempty"`
+	EncodeOptions   json.RawMessage `json:"encode_options,omitempty"`
+	StartedAt       string          `json:"started_at"`
+	RunningSec      int             `json:"running_sec"`
+	ProgressPercent *float64        `json:"progress_percent,omitempty"`
 }
 
 type queuedEmbed struct {
@@ -307,7 +309,32 @@ func handleTasks(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToo
 		}
 	}
 
-	output, err := json.MarshalIndent(map[string]interface{}{"tasks": tasks, "queued_metadata_embeds": queued}, "", "  ")
+	result := map[string]interface{}{"queued_metadata_embeds": queued}
+	// Audiobookshelf reports progress for conversions and for metadata embedding
+	reportsProgress := func(task taskSummary) bool {
+		return task.Action == "encode-m4b" || task.Action == "embed-metadata"
+	}
+	var watched []string
+	for _, task := range tasks {
+		if reportsProgress(task) {
+			watched = append(watched, task.ItemID)
+		}
+	}
+	if len(watched) > 0 {
+		progress, err := readTaskProgress(ctx, strings.TrimSuffix(baseURL, "/api"), token, watched)
+		if err != nil {
+			result["warnings"] = []string{fmt.Sprintf("the progress could not be read: %s", err)}
+		}
+		for i := range tasks {
+			if percent, ok := progress[tasks[i].ItemID]; ok && reportsProgress(tasks[i]) {
+				percent = math.Round(percent*10) / 10
+				tasks[i].ProgressPercent = &percent
+			}
+		}
+	}
+	result["tasks"] = tasks
+
+	output, err := json.MarshalIndent(result, "", "  ")
 	if err != nil {
 		return mcp.NewToolResultError(fmt.Sprintf("encode result: %s", err)), nil
 	}

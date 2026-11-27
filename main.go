@@ -1290,7 +1290,7 @@ func newMCPServer() *server.MCPServer {
 	embedMetadataTool := mcp.NewTool("embed_metadata", embedMetadataOpts...)
 
 	tasksOpts := append(withABSAuth(),
-		mcp.WithDescription("List what the server is working on, such as M4B conversions, metadata embedding, library scans and podcast downloads, and the books that wait for their metadata to be embedded. A task disappears once it has finished, failed or been cancelled. The item shows the result after its library has been scanned again, which Audiobookshelf does by itself within seconds for a watched library"),
+		mcp.WithDescription("List what the server is working on, such as M4B conversions, metadata embedding, library scans and podcast downloads, and the books that wait for their metadata to be embedded. For conversions and embedding the result has the progress in percent, for which the tool listens to the events of the server for up to three seconds; Audiobookshelf reports it only to admins. A task disappears once it has finished, failed or been cancelled. The item shows the result after its library has been scanned again, which Audiobookshelf does by itself within seconds for a watched library"),
 		mcp.WithString("item_id", mcp.Description("Only show what concerns this library item")),
 	)
 	tasksTool := mcp.NewTool("tasks", tasksOpts...)

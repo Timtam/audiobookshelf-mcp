@@ -487,7 +487,7 @@ These tools modify data, so the API key needs a user with update (and for `delet
   - The result shows the tags that are written
 - **tasks** - List what the server is working on, such as M4B conversions, metadata embedding, library scans and podcast downloads, and the books that wait for their metadata to be embedded
   - Optional: `item_id` (only what concerns this item)
-  - Each task is cut down to its action, title, description, item, start and running time, and for a conversion its encoder options. Audiobookshelf reports no progress in percent here. A task disappears once it has finished, failed or been cancelled; the item shows the result after its library has been scanned again, which Audiobookshelf does by itself within seconds for a watched library
+  - Each task is cut down to its action, title, description, item, start and running time, and for a conversion its encoder options. Conversions and embedding also have their progress in percent (`progress_percent`). Audiobookshelf reports it only as live events and only to admins, so the tool listens to these events for up to three seconds. A task disappears once it has finished, failed or been cancelled; the item shows the result after its library has been scanned again, which Audiobookshelf does by itself within seconds for a watched library
 
 `encode_m4b`, `cancel_m4b_encode` and `embed_metadata` need an admin user.
 
@@ -550,6 +550,7 @@ The AI assistant will use the appropriate MCP tools to fetch information and man
 - `item_chapters.go` - Chapter lookup and the Audible chapter logic (branding removal, snapping to file boundaries)
 - `item_tracks.go` - Track sorting and reordering
 - `item_tools.go` - M4B conversion, metadata embedding and the task list
+- `task_progress.go` - Reads the progress of running tasks from the events of Audiobookshelf (Socket.IO over HTTP long-polling)
 - `item_search.go`, `item_cover.go` - Provider search without applying, and cover setting and comparison
 - `*_test.go` - Tests against mock Audiobookshelf servers (`httptest`), including tests that call tools through the registered MCP server
 - `Dockerfile`, `docker-compose.yml`, `.env.example` - Container image and Compose setup for the HTTP transport
