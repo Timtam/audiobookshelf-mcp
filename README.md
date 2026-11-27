@@ -1,6 +1,6 @@
 # Audiobookshelf MCP Server
 
-> **This is a modified fork** of [schmidt-software/audiobookshelf-mcp](https://github.com/schmidt-software/audiobookshelf-mcp), itself a modified fork of the original [michaeldvinci/audiobookshelf-mcp](https://github.com/michaeldvinci/audiobookshelf-mcp), maintained by [KebapBoy](https://github.com/KebapBoy). What each of them changed, with dates, is listed in the [CHANGELOG](CHANGELOG.md).
+> **This is a modified fork** of [KebapBoy/audiobookshelf-mcp](https://github.com/KebapBoy/audiobookshelf-mcp), which is a modified fork of [schmidt-software/audiobookshelf-mcp](https://github.com/schmidt-software/audiobookshelf-mcp), itself a modified fork of the original [michaeldvinci/audiobookshelf-mcp](https://github.com/michaeldvinci/audiobookshelf-mcp). It is maintained by [Timtam](https://github.com/Timtam). What each of them changed, with dates, is listed in the [CHANGELOG](CHANGELOG.md).
 
 A Model Context Protocol (MCP) server that provides tools to interact with your [Audiobookshelf](https://www.audiobookshelf.org/) instance. Access your libraries, audiobooks, podcasts, authors, collections, and playlists through AI assistants that support MCP.
 
@@ -20,6 +20,7 @@ A Model Context Protocol (MCP) server that provides tools to interact with your 
 - Read and update listening progress
 - Inspect users, playback sessions, server status, backups, and filesystem paths
 - Run over stdio or the MCP streamable HTTP transport (Docker image included)
+- Optionally let every MCP client sign in with the API key of its own Audiobookshelf user (HTTP transport)
 
 ## Installation
 
@@ -187,8 +188,10 @@ Compose reads these variables from the `.env` file next to `docker-compose.yml` 
 | Variable | Required | Default | Description |
 |---|---|---|---|
 | `ABS_BASE_URL` | yes | – | Audiobookshelf server URL without `/api`, as seen from the container |
-| `ABS_API_KEY` | yes | – | Audiobookshelf API key |
+| `ABS_API_KEY` | yes, unless `MCP_AUTH=oauth` | – | Audiobookshelf API key |
 | `MCP_PORT` | no | `8080` | Host port that publishes the MCP endpoint |
+
+For `MCP_AUTH`, `MCP_PUBLIC_URL` and `MCP_AUTH_SECRET` see [Signing In with an API Key per User](#signing-in-with-an-api-key-per-user).
 
 If a required variable is missing, `docker compose` refuses to start, for example: `required variable ABS_BASE_URL is missing a value: set ABS_BASE_URL`.
 
@@ -238,7 +241,7 @@ The `!override` tag replaces the published ports instead of adding to them and r
 
 After changing the configuration, apply it with `docker compose up -d`.
 
-> **Security:** The HTTP endpoint has no authentication of its own. Anyone who can reach it can call every tool with the permissions of the configured `ABS_API_KEY`. The default `docker-compose.yml` publishes the port on all host interfaces. Do not expose it to untrusted networks; bind it to localhost as shown above or put it behind an authenticating reverse proxy.
+> **Security:** Unless you turn on [the sign-in](#signing-in-with-an-api-key-per-user), the HTTP endpoint has no authentication of its own. Anyone who can reach it can call every tool with the permissions of the configured `ABS_API_KEY`. The default `docker-compose.yml` publishes the port on all host interfaces. Do not expose it to untrusted networks; bind it to localhost as shown above or put it behind an authenticating reverse proxy.
 
 ### Connecting MCP Clients
 
@@ -264,6 +267,31 @@ curl -i http://localhost:8080/mcp \
   -H 'Accept: application/json, text/event-stream' \
   -d '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-03-26","capabilities":{},"clientInfo":{"name":"curl","version":"1.0"}}}'
 ```
+
+### Signing In with an API Key per User
+
+By default every client of the HTTP endpoint acts as the one user behind `ABS_API_KEY`. With `MCP_AUTH=oauth` each MCP client signs in on its own: when it connects, the server sends its user to a page that asks for an Audiobookshelf API key. The client then sees and does what the user behind that key is allowed to, with that user's playlists and progress. Use this to share one server with several people.
+
+| Variable | Required | Default | Description |
+|---|---|---|---|
+| `MCP_AUTH` | no | `none` | `oauth` turns the sign-in on. It requires `MCP_TRANSPORT=http`. |
+| `MCP_PUBLIC_URL` | with `oauth` | – | The address clients reach this server at, without a path, e.g. `https://abs-mcp.example.com` |
+| `MCP_AUTH_SECRET` | no | random | At least 32 characters that seal the tokens, for example from `openssl rand -base64 32`. Without it everybody has to sign in again after a restart. |
+
+`ABS_BASE_URL` stays required and `ABS_API_KEY` is not used. Put the server behind a reverse proxy that serves `MCP_PUBLIC_URL` over HTTPS, because the API key is typed into the sign-in page and travels inside the tokens.
+
+How it works for a user:
+
+1. An administrator creates an API key for the user in Audiobookshelf (Settings → API Keys).
+2. The user adds `https://abs-mcp.example.com/mcp` to an MCP client that supports OAuth, such as Claude.
+3. The client opens the sign-in page, the user pastes the API key, and the client is connected.
+
+Things to know:
+
+- The server is its own OAuth 2.1 authorization server for this (metadata, dynamic client registration, authorization code with PKCE, refresh tokens) and stores nothing. Tokens contain the API key, sealed with `MCP_AUTH_SECRET`.
+- An access token is valid for one hour and is renewed with a refresh token for up to 90 days. Deleting the API key in Audiobookshelf ends the sign-in with the next renewal; changing `MCP_AUTH_SECRET` ends all of them at once.
+- The tools do not take `base_url` and `token` parameters in this mode.
+- The sign-in page names the client and the address the browser returns to. Only enter a key when you started the sign-in yourself.
 
 ### Updating and Stopping
 
@@ -449,6 +477,8 @@ All tools accept optional `base_url` and `token` parameters that override the en
 
 This is useful if you need to access multiple Audiobookshelf instances or prefer not to use environment variables.
 
+With `MCP_AUTH=oauth` these parameters are not offered: every client uses the server from `ABS_BASE_URL` and the API key its user signed in with.
+
 ## Example Queries
 
 Once configured, you can ask your AI assistant questions like:
@@ -475,6 +505,7 @@ The AI assistant will use the appropriate MCP tools to fetch information and man
 ### Project Structure
 
 - `main.go` - Server implementation: Audiobookshelf HTTP helpers (`absGET`, `absPOST`, `absPATCH`, …), handler factories, tool definitions in `newMCPServer()`, and transport selection in `main()`
+- `auth.go` - Optional sign-in for the HTTP transport (`MCP_AUTH=oauth`): the OAuth endpoints and the page that asks for the API key
 - `item_chapters.go` - Chapter lookup and the Audible chapter logic (branding removal, snapping to file boundaries)
 - `item_tracks.go` - Track sorting and reordering
 - `item_search.go`, `item_cover.go` - Provider search without applying, and cover setting and comparison

@@ -4,7 +4,15 @@ This is a modified version of a modified version. Each section lists what one fo
 
 1. [michaeldvinci/audiobookshelf-mcp](https://github.com/michaeldvinci/audiobookshelf-mcp): the original, up to `e790d9c` (2025-11-12)
 2. [schmidt-software/audiobookshelf-mcp](https://github.com/schmidt-software/audiobookshelf-mcp): modified 2026-09-03 to 2026-10-03
-3. [KebapBoy/audiobookshelf-mcp](https://github.com/KebapBoy/audiobookshelf-mcp): this repository, modified 2026-10-25 to 2026-10-26
+3. [KebapBoy/audiobookshelf-mcp](https://github.com/KebapBoy/audiobookshelf-mcp): modified 2026-10-25 to 2026-10-26
+4. [Timtam/audiobookshelf-mcp](https://github.com/Timtam/audiobookshelf-mcp): this repository, modified 2026-11-27
+
+## [Unreleased] - Timtam fork, 2026-11-27
+
+Based on KebapBoy/audiobookshelf-mcp at `cdfcb97`. Not part of a release.
+
+### Added
+- **Sign-in with an API key per user** for the HTTP transport, turned on with `MCP_AUTH=oauth`. Every MCP client authorizes on a page that asks for the Audiobookshelf API key of its user, and the tools then act as that user instead of sharing `ABS_API_KEY`. The server is its own OAuth 2.1 authorization server for this (metadata, dynamic client registration, authorization code with PKCE, refresh tokens) and keeps no state: tokens carry the API key, sealed with `MCP_AUTH_SECRET`. In this mode the tools take no `base_url` and `token` parameters.
 
 ## [Unreleased] - KebapBoy fork, 2026-10-26
 

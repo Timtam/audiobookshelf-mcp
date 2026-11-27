@@ -51,6 +51,11 @@ func getABSAuthConfig(request mcp.CallToolRequest) (baseURL, token string, err e
 
 	baseURL = getEnvOrParam(baseURLParam, "ABS_BASE_URL")
 	token = getEnvOrParam(tokenParam, "ABS_API_KEY")
+	// A client that signed in acts as its own user on the configured server, whatever the tool call says
+	if userAuth != nil {
+		baseURL = userAuth.absBaseURL
+		token = request.Header.Get(authorizedKeyHeader)
+	}
 
 	if baseURL == "" {
 		return "", "", fmt.Errorf("base_url parameter or ABS_BASE_URL environment variable is required")
@@ -78,6 +83,10 @@ func getABSConfig(request mcp.CallToolRequest) (baseURL, token string, err error
 
 // Helper to add base_url and token parameters to a tool
 func withABSAuth() []mcp.ToolOption {
+	// Clients that sign in act as their own user, so the tools take neither a server nor a token from them
+	if userAuth != nil {
+		return nil
+	}
 	return []mcp.ToolOption{
 		mcp.WithString("base_url",
 			mcp.Description("Audiobookshelf server URL without /api, e.g. https://abs.example.com or https://abs.example.com/abs (defaults to ABS_BASE_URL env var)"),
@@ -1662,6 +1671,10 @@ func newMCPServer() *server.MCPServer {
 }
 
 func main() {
+	if err := configureUserAuth(); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
 	s := newMCPServer()
 
 	switch transport := strings.ToLower(os.Getenv("MCP_TRANSPORT")); transport {
@@ -1680,7 +1693,11 @@ func main() {
 		}
 		httpServer := server.NewStreamableHTTPServer(s, server.WithEndpointPath(endpoint))
 		fmt.Fprintf(os.Stderr, "Listening on %s%s\n", addr, endpoint)
-		if err := httpServer.Start(addr); err != nil {
+		start := httpServer.Start
+		if userAuth != nil {
+			start = func(addr string) error { return http.ListenAndServe(addr, userAuth.handler(endpoint, httpServer)) }
+		}
+		if err := start(addr); err != nil {
 			fmt.Printf("Server error: %v\n", err)
 			os.Exit(1)
 		}
