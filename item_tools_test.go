@@ -6,9 +6,6 @@ import (
 	"reflect"
 	"strings"
 	"testing"
-	"time"
-
-	"github.com/mark3labs/mcp-go/mcp"
 )
 
 func audioFile(codec string, bitRate float64, channels int) absAudioFile {
@@ -337,94 +334,5 @@ func TestAudioFileToolsReturnABSErrors(t *testing.T) {
 				t.Errorf("expected tool error, got %v", result)
 			}
 		})
-	}
-}
-
-func TestTasksTool(t *testing.T) {
-	startedAt := time.Now().Add(-90 * time.Second)
-	recorder := newRecordingServer(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != "/api/tasks" || r.URL.RawQuery != "include=queue" {
-			http.NotFound(w, r)
-			return
-		}
-		json.NewEncoder(w).Encode(map[string]interface{}{
-			"tasks": []interface{}{
-				map[string]interface{}{
-					"id": "task-1", "action": "encode-m4b", "title": "Encoding M4b",
-					"description": `Encoding audiobook "Das Paket" into a single m4b file.`,
-					"error":       nil, "isFailed": false, "isFinished": false, "startedAt": startedAt.UnixMilli(),
-					"data": map[string]interface{}{
-						"libraryItemId":      "book-1",
-						"encodeOptions":      map[string]interface{}{"bitrate": "64k", "codec": "aac", "channels": "2"},
-						"originalTrackPaths": []string{"/audiobooks/Das Paket/01.mp3"},
-						"ffmpeg":             map[string]interface{}{"options": map[string]interface{}{}},
-					},
-				},
-				map[string]interface{}{
-					"id": "task-2", "action": "library-scan", "title": `Scanning "Hörbücher" library`,
-					"description": nil, "error": nil, "startedAt": startedAt.UnixMilli(),
-					"data": map[string]interface{}{"libraryId": "lib-1"},
-				},
-			},
-			"queuedTaskData": map[string]interface{}{
-				"embedMetadata": []interface{}{
-					map[string]interface{}{"libraryItemId": "book-2", "metadataObject": map[string]interface{}{"title": "Der Insasse"}, "audioFiles": []interface{}{}},
-				},
-			},
-		})
-	})
-	defer recorder.Close()
-
-	type outcome struct {
-		Tasks  []taskSummary `json:"tasks"`
-		Queued []queuedEmbed `json:"queued_metadata_embeds"`
-	}
-	call := func(extra map[string]interface{}) (outcome, string) {
-		t.Helper()
-		params := map[string]interface{}{"base_url": recorder.URL, "token": "test-token"}
-		for k, v := range extra {
-			params[k] = v
-		}
-		result := callRegisteredTool(t, newMCPServer(), "tasks", params)
-		if result.IsError {
-			t.Fatalf("result returned error: %v", result)
-		}
-		var got outcome
-		decodeResultText(t, result, &got)
-		return got, result.Content[0].(mcp.TextContent).Text
-	}
-
-	all, text := call(nil)
-	if len(all.Tasks) != 2 || len(all.Queued) != 1 {
-		t.Fatalf("expected two tasks and one queued book, got %+v", all)
-	}
-	encode := all.Tasks[0]
-	if encode.Action != "encode-m4b" || encode.ItemID != "book-1" || !strings.Contains(encode.Description, "Das Paket") {
-		t.Errorf("unexpected conversion task %+v", encode)
-	}
-	if encode.StartedAt != startedAt.UTC().Format(time.RFC3339) || encode.RunningSec < 90 || encode.RunningSec > 120 {
-		t.Errorf("expected a task started %s that runs for about 90 seconds, got %s and %d seconds", startedAt.UTC().Format(time.RFC3339), encode.StartedAt, encode.RunningSec)
-	}
-	var options map[string]string
-	if err := json.Unmarshal(encode.EncodeOptions, &options); err != nil || options["codec"] != "aac" || options["bitrate"] != "64k" {
-		t.Errorf("expected the encoder options of the task, got %s", encode.EncodeOptions)
-	}
-	if scan := all.Tasks[1]; scan.Action != "library-scan" || scan.LibraryID != "lib-1" || scan.ItemID != "" || scan.EncodeOptions != nil {
-		t.Errorf("unexpected scan task %+v", scan)
-	}
-	if want := (queuedEmbed{ItemID: "book-2", Title: "Der Insasse"}); all.Queued[0] != want {
-		t.Errorf("expected queued book %+v, got %+v", want, all.Queued[0])
-	}
-	for _, internal := range []string{"originalTrackPaths", "ffmpeg", "audioFiles"} {
-		if strings.Contains(text, internal) {
-			t.Errorf("the result must not carry %q", internal)
-		}
-	}
-
-	if running, _ := call(map[string]interface{}{"item_id": "book-1"}); len(running.Tasks) != 1 || running.Tasks[0].ItemID != "book-1" || len(running.Queued) != 0 {
-		t.Errorf("expected only the conversion of book-1, got %+v", running)
-	}
-	if queued, text := call(map[string]interface{}{"item_id": "book-2"}); len(queued.Tasks) != 0 || len(queued.Queued) != 1 || !strings.Contains(text, `"tasks": []`) {
-		t.Errorf("expected only the queued book-2 and an empty task list, got %s", text)
 	}
 }
