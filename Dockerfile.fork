@@ -1,0 +1,30 @@
+# Builds the image from this repository on GitHub: the source is downloaded, so no checkout is
+# needed and this file can be built from its link.
+#
+#   docker build -t audiobookshelf-mcp https://raw.githubusercontent.com/Timtam/audiobookshelf-mcp/main/Dockerfile.fork
+#
+# Another branch, tag or commit: --build-arg MCP_REF=...
+# With a checkout, build the Dockerfile next to this file instead.
+
+ARG MCP_REPO="Timtam/audiobookshelf-mcp"
+ARG MCP_REF="main"
+
+FROM golang:1.25-alpine AS build
+
+ARG MCP_REPO
+ARG MCP_REF
+
+# The download is checked on every build, so new commits on the branch are picked up
+ADD https://github.com/${MCP_REPO}/archive/${MCP_REF}.tar.gz /tmp/source.tar.gz
+
+WORKDIR /src
+RUN tar -xzf /tmp/source.tar.gz --strip-components=1
+RUN go mod download
+RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/abs-mcp .
+
+FROM gcr.io/distroless/static-debian12:nonroot
+COPY --from=build /out/abs-mcp /abs-mcp
+ENV MCP_TRANSPORT=http \
+    MCP_ADDR=:8080
+EXPOSE 8080
+ENTRYPOINT ["/abs-mcp"]
