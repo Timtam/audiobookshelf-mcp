@@ -17,6 +17,9 @@ Based on KebapBoy/audiobookshelf-mcp at `cdfcb97`. Not part of a release.
 - **`tasks` reports the progress** of M4B conversions and of metadata embedding in percent. Audiobookshelf sends it only as Socket.IO events and only to admins, so the tool listens to these events for up to three seconds. It uses the long-polling transport, which needs no new dependency.
 - **`Dockerfile.fork`** builds the image from this repository on GitHub without a checkout, so Docker and Docker Compose can build it from its link.
 
+### Changed
+- **The README points to this repository** in its commands to clone and in its link to the releases, instead of schmidt-software/audiobookshelf-mcp.
+
 ## [Unreleased] - KebapBoy fork, 2026-10-26
 
 Based on schmidt-software/audiobookshelf-mcp at `fb1a02c`. Not part of a release.
