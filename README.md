@@ -38,7 +38,7 @@ Build from source or use Docker Compose below to install the server today.
 - Go 1.25.2 or later
 
 ```bash
-git clone https://github.com/schmidt-software/audiobookshelf-mcp.git
+git clone https://github.com/Timtam/audiobookshelf-mcp.git
 cd audiobookshelf-mcp
 go build -o abs-mcp .
 ```
@@ -49,7 +49,7 @@ The server can also run as a container that exposes the MCP streamable HTTP tran
 
 ### Pre-built Releases (once published)
 
-This repository does not currently publish release downloads. Once releases are available, download the appropriate archive for your platform from the [latest release](https://github.com/schmidt-software/audiobookshelf-mcp/releases/latest). Archive names may vary by release.
+This repository does not currently publish release downloads. Once releases are available, download the appropriate archive for your platform from the [latest release](https://github.com/Timtam/audiobookshelf-mcp/releases/latest). Archive names may vary by release.
 
 **Installation steps for future release archives:**
 
@@ -166,7 +166,7 @@ The repository ships a `Dockerfile` and a `docker-compose.yml` that run the serv
 ### Quick Start
 
 ```bash
-git clone https://github.com/schmidt-software/audiobookshelf-mcp.git
+git clone https://github.com/Timtam/audiobookshelf-mcp.git
 cd audiobookshelf-mcp
 cp .env.example .env
 # edit .env and set ABS_BASE_URL and ABS_API_KEY
