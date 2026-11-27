@@ -18,6 +18,7 @@ A Model Context Protocol (MCP) server that provides tools to interact with your 
 - Create and manage collections and playlists
 - Browse podcasts, fetch RSS feed metadata, parse OPML, and check for new episodes
 - Read and update listening progress
+- Convert books to M4B, write metadata into audio files, and see what the server is working on
 - Inspect users, playback sessions, server status, backups, and filesystem paths
 - Run over stdio or the MCP streamable HTTP transport (Docker image included)
 - Optionally let every MCP client sign in with the API key of its own Audiobookshelf user (HTTP transport)
@@ -452,6 +453,25 @@ These tools modify data, so the API key needs a user with update (and for `delet
   - Required: `item_id`, and at least one of the options below
   - Optional: `sort_by` (`filename` in natural order so 2 comes before 10, `track_tag` for disc and track number from the audio tags, `filename_number` for numbers found in the file name), `reverse`, `order` (file names or inodes to put first, in this order), `exclude` and `include` (file names or inodes to take out of or back into playback), `dry_run` (default `true`)
 
+### Audio Files
+
+- **encode_m4b** - Convert a book into a single M4B file: its audio files are merged, and its metadata, cover and chapters are written into the file. Runs as a preview unless `dry_run` is `false`, then as a background task on the server
+  - Required: `item_id`
+  - Optional: `codec` (`aac`, `opus` or `copy`, which keeps the audio as it is and suits files that already hold AAC audio), `bitrate` (in kbit/s), `channels` (`1` or `2`), `dry_run` (default `true`)
+  - Without options the tool picks what the web client preselects: `copy` if every file is AAC, otherwise `aac` at the lowest of 32, 64, 128 and 192 kbit/s that is not below the average bitrate of the files, in mono or stereo like the files. The result shows the choice next to the codecs, bitrate and channels of the files
+  - When the task has finished, the original audio files are moved to the server's item cache (`metadata/cache/items/<item id>`) and the M4B file takes their place
+- **cancel_m4b_encode** - Cancel the running M4B conversion of a book. Its audio files stay as they were
+  - Required: `item_id`
+- **embed_metadata** - Write the metadata and cover of a book into the tags of its audio files, and its chapters if the book is a single file. The audio itself is not encoded again. Runs as a preview unless `dry_run` is `false`, then as a background task on the server, which works on one book at a time and queues the others
+  - Required: `item_id`
+  - Optional: `backup` (copy the audio files to the server's item cache before they are changed; default `false`), `dry_run` (default `true`)
+  - The result shows the tags that are written
+- **tasks** - List what the server is working on, such as M4B conversions, metadata embedding, library scans and podcast downloads, and the books that wait for their metadata to be embedded
+  - Optional: `item_id` (only what concerns this item)
+  - Each task is cut down to its action, title, description, item, start and running time, and for a conversion its encoder options. Audiobookshelf reports no progress in percent here. A task disappears once it has finished, failed or been cancelled; the item shows the result after its library has been scanned again, which Audiobookshelf does by itself within seconds for a watched library
+
+`encode_m4b`, `cancel_m4b_encode` and `embed_metadata` need an admin user.
+
 ### Backups
 
 - **backups** - List all server backups
@@ -497,6 +517,8 @@ Once configured, you can ask your AI assistant questions like:
 - "Check for new podcast episodes"
 - "Update my progress to 45 minutes on this audiobook"
 - "Create a backup of my server"
+- "Convert this audiobook into a single M4B file and tell me when it is done"
+- "Write the metadata into the audio files of this book"
 
 The AI assistant will use the appropriate MCP tools to fetch information and manage your Audiobookshelf instance.
 
@@ -508,6 +530,7 @@ The AI assistant will use the appropriate MCP tools to fetch information and man
 - `auth.go` - Optional sign-in for the HTTP transport (`MCP_AUTH=oauth`): the OAuth endpoints and the page that asks for the API key
 - `item_chapters.go` - Chapter lookup and the Audible chapter logic (branding removal, snapping to file boundaries)
 - `item_tracks.go` - Track sorting and reordering
+- `item_tools.go` - M4B conversion, metadata embedding and the task list
 - `item_search.go`, `item_cover.go` - Provider search without applying, and cover setting and comparison
 - `*_test.go` - Tests against mock Audiobookshelf servers (`httptest`), including tests that call tools through the registered MCP server
 - `Dockerfile`, `docker-compose.yml`, `.env.example` - Container image and Compose setup for the HTTP transport

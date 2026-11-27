@@ -13,6 +13,7 @@ Based on KebapBoy/audiobookshelf-mcp at `cdfcb97`. Not part of a release.
 
 ### Added
 - **Sign-in with an API key per user** for the HTTP transport, turned on with `MCP_AUTH=oauth`. Every MCP client authorizes on a page that asks for the Audiobookshelf API key of its user, and the tools then act as that user instead of sharing `ABS_API_KEY`. The server is its own OAuth 2.1 authorization server for this (metadata, dynamic client registration, authorization code with PKCE, refresh tokens) and keeps no state: tokens carry the API key, sealed with `MCP_AUTH_SECRET`. In this mode the tools take no `base_url` and `token` parameters.
+- **`encode_m4b`, `cancel_m4b_encode`, `embed_metadata` and `tasks`** start and cancel the conversion of a book into a single M4B file, write a book's metadata into its audio files, and list what the server is working on. `encode_m4b` and `embed_metadata` preview by default. Without options `encode_m4b` picks what the web client preselects: the audio is copied if every file is AAC, otherwise encoded as AAC at a bitrate and channel count that follow the files. `tasks` returns a short summary of each task instead of the server's task data, which holds every file path and the chapters.
 
 ## [Unreleased] - KebapBoy fork, 2026-10-26
 
