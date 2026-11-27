@@ -182,6 +182,25 @@ docker compose logs abs-mcp   # should print: Listening on :8080/mcp
 
 The MCP endpoint is now available at `http://localhost:8080/mcp`.
 
+### Building without a Checkout
+
+`Dockerfile.fork` downloads the source from GitHub while it builds, so Docker can build it from its link and no clone of this repository is needed. In a Compose file of your own:
+
+```yaml
+services:
+  abs-mcp:
+    build: https://raw.githubusercontent.com/Timtam/audiobookshelf-mcp/main/Dockerfile.fork
+    image: audiobookshelf-mcp:latest
+    restart: unless-stopped
+    environment:
+      ABS_BASE_URL: https://abs.example.com
+      ABS_API_KEY: your-api-token-here
+    ports:
+      - "8080:8080"
+```
+
+`docker compose up -d --build` builds it and later picks up new commits. Another branch, tag or commit is chosen with the build argument `MCP_REF`.
+
 ### Environment Variables
 
 Compose reads these variables from the `.env` file next to `docker-compose.yml` (the file is ignored by git):
@@ -534,6 +553,7 @@ The AI assistant will use the appropriate MCP tools to fetch information and man
 - `item_search.go`, `item_cover.go` - Provider search without applying, and cover setting and comparison
 - `*_test.go` - Tests against mock Audiobookshelf servers (`httptest`), including tests that call tools through the registered MCP server
 - `Dockerfile`, `docker-compose.yml`, `.env.example` - Container image and Compose setup for the HTTP transport
+- `Dockerfile.fork` - Builds the same image from the repository on GitHub, without a checkout
 - `.github/workflows/main.yaml` - CI: runs tests and builds on pushes to `main` and on pull requests; publishes releases via GoReleaser on `v*` tags
 
 ### Running Tests
