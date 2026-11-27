@@ -1264,6 +1264,37 @@ func newMCPServer() *server.MCPServer {
 	)
 	reorderTracksTool := mcp.NewTool("reorder_tracks", reorderTracksOpts...)
 
+	// Audio file tools
+	encodeM4bOpts := append(withABSAuth(),
+		mcp.WithDescription("Convert a book into a single M4B file: its audio files are merged, and its metadata, cover and chapters are written into the file. Runs as a preview unless dry_run is false, then as a background task on the server that the tasks tool shows. When the task has finished, the original audio files are moved to the server's item cache (metadata/cache/items/<item id>) and the M4B file takes their place. Needs an admin user"),
+		mcp.WithString("item_id", mcp.Required(), mcp.Description("Library item ID of the book")),
+		mcp.WithString("codec", mcp.Description(`"aac", "opus" or "copy", which keeps the audio as it is and suits files that already hold AAC audio. Defaults to what the web client preselects: copy if every file is AAC, otherwise aac`)),
+		mcp.WithNumber("bitrate", mcp.Description("Audio bitrate in kbit/s, without effect for codec copy. Defaults to the lowest of 32, 64, 128 and 192 that is not below the average bitrate of the files")),
+		mcp.WithNumber("channels", mcp.Description("1 for mono or 2 for stereo, without effect for codec copy. Defaults to the channels of the files, at most 2")),
+		mcp.WithBoolean("dry_run", mcp.Description("Only show what would be converted and with which options (default true)")),
+	)
+	encodeM4bTool := mcp.NewTool("encode_m4b", encodeM4bOpts...)
+
+	cancelM4bEncodeOpts := append(withABSAuth(),
+		mcp.WithDescription("Cancel the running M4B conversion of a book. Its audio files stay as they were. Audiobookshelf answers 404 if no conversion is running for the item. Needs an admin user"),
+		mcp.WithString("item_id", mcp.Required(), mcp.Description("Library item ID of the book")),
+	)
+	cancelM4bEncodeTool := mcp.NewTool("cancel_m4b_encode", cancelM4bEncodeOpts...)
+
+	embedMetadataOpts := append(withABSAuth(),
+		mcp.WithDescription("Write the metadata and cover of a book into the tags of its audio files, and its chapters if the book is a single file. The audio itself is not encoded again. Runs as a preview unless dry_run is false, then as a background task on the server that the tasks tool shows. The server works on one book at a time and queues the others. Needs an admin user"),
+		mcp.WithString("item_id", mcp.Required(), mcp.Description("Library item ID of the book")),
+		mcp.WithBoolean("backup", mcp.Description("Copy the audio files to the server's item cache (metadata/cache/items/<item id>) before they are changed (default false)")),
+		mcp.WithBoolean("dry_run", mcp.Description("Only show what would be written (default true)")),
+	)
+	embedMetadataTool := mcp.NewTool("embed_metadata", embedMetadataOpts...)
+
+	tasksOpts := append(withABSAuth(),
+		mcp.WithDescription("List what the server is working on, such as M4B conversions, metadata embedding, library scans and podcast downloads, and the books that wait for their metadata to be embedded. A task disappears once it has finished, failed or been cancelled. The item shows the result after its library has been scanned again, which Audiobookshelf does by itself within seconds for a watched library"),
+		mcp.WithString("item_id", mcp.Description("Only show what concerns this library item")),
+	)
+	tasksTool := mcp.NewTool("tasks", tasksOpts...)
+
 	// Server status/health tools
 	pingOpts := append(withABSAuth(), mcp.WithDescription("Simple health check endpoint"))
 	pingTool := mcp.NewTool("ping", pingOpts...)
@@ -1634,6 +1665,12 @@ func newMCPServer() *server.MCPServer {
 	s.AddTool(updateItemChaptersTool, handleUpdateItemChapters)
 	s.AddTool(applyAudibleChaptersTool, handleApplyAudibleChapters)
 	s.AddTool(reorderTracksTool, handleReorderTracks)
+
+	// Add audio file handlers
+	s.AddTool(encodeM4bTool, handleEncodeM4b)
+	s.AddTool(cancelM4bEncodeTool, handleCancelM4bEncode)
+	s.AddTool(embedMetadataTool, handleEmbedMetadata)
+	s.AddTool(tasksTool, handleTasks)
 
 	// Add Server status/health handlers (these are at root level, not /api)
 	s.AddTool(pingTool, createRootGETHandler("/ping"))

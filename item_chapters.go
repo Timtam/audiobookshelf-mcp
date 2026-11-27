@@ -67,6 +67,9 @@ type absAudioFile struct {
 	Ino                  string  `json:"ino"`
 	Duration             float64 `json:"duration"`
 	Exclude              bool    `json:"exclude"`
+	Codec                string  `json:"codec"`
+	BitRate              float64 `json:"bitRate"`
+	Channels             int     `json:"channels"`
 	TrackNumFromMeta     *int    `json:"trackNumFromMeta"`
 	DiscNumFromMeta      *int    `json:"discNumFromMeta"`
 	TrackNumFromFilename *int    `json:"trackNumFromFilename"`
@@ -82,6 +85,7 @@ type absBookItem struct {
 			Title string `json:"title"`
 			ASIN  string `json:"asin"`
 		} `json:"metadata"`
+		CoverPath  string         `json:"coverPath"`
 		AudioFiles []absAudioFile `json:"audioFiles"`
 		Chapters   []absChapter   `json:"chapters"`
 	} `json:"media"`
